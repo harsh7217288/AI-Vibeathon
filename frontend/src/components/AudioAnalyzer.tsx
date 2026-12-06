@@ -7,6 +7,11 @@ import {
 } from "react";
 
 import type { ChangeEvent } from "react";
+import {
+  publishAudioEvent,
+  setAudioMonitorStatus,
+} from "./audioEvents";
+
 import "./AudioAnalyzer.css";
 
 type AudioStatus = "idle" | "listening" | "playing" | "error";
@@ -22,6 +27,10 @@ export default function AudioAnalyzer() {
   const animationRef = useRef<number>(0);
   const audioRef = useRef<HTMLAudioElement>(null);
   const fileUrlRef = useRef<string | null>(null);
+
+  const inputTypeRef = useRef<"LIVE" | "FILE">("LIVE");
+  const wasAboveThresholdRef = useRef(false);
+  const lastEventTimeRef = useRef(0);
 
   const [status, setStatus] = useState<AudioStatus>("idle");
   const [error, setError] = useState("");
@@ -56,7 +65,10 @@ export default function AudioAnalyzer() {
       fileUrlRef.current = null;
     }
 
+    wasAboveThresholdRef.current = false;
+
     setStatus("idle");
+    setAudioMonitorStatus("idle");
     setVolume(0);
     setDominantFrequency(0);
   }, []);
@@ -106,9 +118,15 @@ export default function AudioAnalyzer() {
       const sliceWidth = waveWidth / bufferLength;
       let x = 0;
 
+      let sumSquares = 0;
+      let peakAmplitude = 0;
+
       for (let i = 0; i < bufferLength; i++) {
-        const value = timeData[i] / 128;
-        const y = (value * waveHeight) / 2;
+        const normalized = (timeData[i] - 128) / 128;
+        const y = ((normalized + 1) * waveHeight) / 2;
+
+        sumSquares += normalized * normalized;
+        peakAmplitude = Math.max(peakAmplitude, Math.abs(normalized));
 
         if (i === 0) waveCtx.moveTo(x, y);
         else waveCtx.lineTo(x, y);
@@ -118,6 +136,15 @@ export default function AudioAnalyzer() {
 
       waveCtx.stroke();
 
+      // MEASURE SIGNAL INTENSITY
+      const rms = Math.sqrt(sumSquares / bufferLength);
+      const currentVolume = Math.min(100, Math.round(rms * 100));
+      const peakPercent = Math.min(100, Math.round(peakAmplitude * 100));
+
+      setVolume((previous) =>
+        previous === currentVolume ? previous : currentVolume
+      );
+
       // FREQUENCY SPECTRUM
       const spectrumWidth = spectrumCanvas.width;
       const spectrumHeight = spectrumCanvas.height;
@@ -125,22 +152,16 @@ export default function AudioAnalyzer() {
       spectrumCtx.clearRect(0, 0, spectrumWidth, spectrumHeight);
 
       const bars = 72;
-      const step = Math.max(
-        1,
-        Math.floor(frequencyData.length / bars)
-      );
+      const step = Math.max(1, Math.floor(frequencyData.length / bars));
 
       const barGap = 3;
       const barWidth = spectrumWidth / bars - barGap;
 
       let maxValue = 0;
       let maxIndex = 0;
-      let totalEnergy = 0;
 
-      for (let i = 0; i < frequencyData.length; i++) {
+      for (let i = 1; i < frequencyData.length; i++) {
         const value = frequencyData[i];
-
-        totalEnergy += value * value;
 
         if (value > maxValue) {
           maxValue = value;
@@ -148,21 +169,7 @@ export default function AudioAnalyzer() {
         }
       }
 
-      const rms = Math.sqrt(
-        totalEnergy / frequencyData.length
-      );
-
-      const currentVolume = Math.min(
-        100,
-        Math.round(rms)
-      );
-
-      setVolume((previous) =>
-        previous === currentVolume ? previous : currentVolume
-      );
-
-      const sampleRate =
-        contextRef.current?.sampleRate ?? 44100;
+      const sampleRate = contextRef.current?.sampleRate ?? 44100;
 
       const frequency = Math.round(
         (maxIndex * sampleRate) / analyser.fftSize
@@ -187,9 +194,7 @@ export default function AudioAnalyzer() {
         const dataIndex = i * step;
         const value = frequencyData[dataIndex] ?? 0;
 
-        const barHeight =
-          (value / 255) * spectrumHeight;
-
+        const barHeight = (value / 255) * spectrumHeight;
         const xPosition = i * (barWidth + barGap);
         const yPosition = spectrumHeight - barHeight;
 
@@ -206,6 +211,49 @@ export default function AudioAnalyzer() {
 
         spectrumCtx.fill();
       }
+
+      // ACOUSTIC TRANSIENT DETECTION
+      // These are signal-level events, not semantic sound recognition.
+      const isTransient = currentVolume >= 8 && peakPercent >= 25;
+
+      if (isTransient && !wasAboveThresholdRef.current) {
+        const now = Date.now();
+
+        // Prevent repeated events from one continuous loud sound.
+        if (now - lastEventTimeRef.current >= 1200) {
+          const band =
+            frequency < 300
+              ? "LOW"
+              : frequency < 2000
+                ? "MID"
+                : "HIGH";
+
+          const severity =
+            peakPercent >= 70
+              ? "HIGH"
+              : peakPercent >= 45
+                ? "MEDIUM"
+                : "LOW";
+
+          publishAudioEvent({
+            title: "Acoustic intensity spike",
+            category: "Acoustic transient",
+            band,
+            severity,
+            time: new Date().toLocaleTimeString(),
+            frequency: `${frequency} Hz`,
+            intensity: peakPercent,
+            description:
+              "A short-duration acoustic intensity spike was measured. " +
+              "This signal does not identify the sound source or establish a threat.",
+            source: inputTypeRef.current,
+          });
+
+          lastEventTimeRef.current = now;
+        }
+      }
+
+      wasAboveThresholdRef.current = isTransient;
     };
 
     draw();
@@ -230,6 +278,7 @@ export default function AudioAnalyzer() {
       });
 
       streamRef.current = stream;
+      inputTypeRef.current = "LIVE";
 
       const audioContext = new AudioContext();
       const analyser = audioContext.createAnalyser();
@@ -248,11 +297,14 @@ export default function AudioAnalyzer() {
       await audioContext.resume();
 
       setStatus("listening");
+      setAudioMonitorStatus("listening");
       setError("");
 
       drawVisualizations();
     } catch (err) {
       setStatus("error");
+      setAudioMonitorStatus("idle");
+
       setError(
         err instanceof Error
           ? err.message
@@ -299,10 +351,9 @@ export default function AudioAnalyzer() {
         analyser.fftSize = 2048;
         analyser.smoothingTimeConstant = 0.8;
 
-        const source =
-          audioContext.createMediaElementSource(
-            audioRef.current
-          );
+        const source = audioContext.createMediaElementSource(
+          audioRef.current
+        );
 
         source.connect(analyser);
         analyser.connect(audioContext.destination);
@@ -312,10 +363,14 @@ export default function AudioAnalyzer() {
         sourceRef.current = source;
       }
 
+      inputTypeRef.current = "FILE";
+      wasAboveThresholdRef.current = false;
+
       await contextRef.current.resume();
       await audioRef.current.play();
 
       setStatus("playing");
+      setAudioMonitorStatus("playing");
       setError("");
 
       drawVisualizations();
@@ -334,6 +389,7 @@ export default function AudioAnalyzer() {
     const handleEnded = () => {
       cancelAnimationFrame(animationRef.current);
       setStatus("idle");
+      setAudioMonitorStatus("idle");
       setVolume(0);
       setDominantFrequency(0);
     };
@@ -356,12 +412,13 @@ export default function AudioAnalyzer() {
       if (fileUrlRef.current) {
         URL.revokeObjectURL(fileUrlRef.current);
       }
+
+      setAudioMonitorStatus("idle");
     };
   }, []);
 
   return (
     <section className="audio-intelligence">
-
       <div className="audio-heading">
         <div>
           <span className="audio-eyebrow">
@@ -452,7 +509,6 @@ export default function AudioAnalyzer() {
       )}
 
       <div className="audio-metrics">
-
         <div className="audio-metric">
           <span>Signal Intensity</span>
 
@@ -482,11 +538,9 @@ export default function AudioAnalyzer() {
                 : "IDLE"}
           </strong>
         </div>
-
       </div>
 
       <div className="audio-visual-card">
-
         <div className="visual-header">
           <div>
             <span className="panel-label">
@@ -513,11 +567,9 @@ export default function AudioAnalyzer() {
           <span>TIME →</span>
           <span>HIGH AMPLITUDE</span>
         </div>
-
       </div>
 
       <div className="audio-visual-card">
-
         <div className="visual-header">
           <div>
             <span className="panel-label">
@@ -544,17 +596,15 @@ export default function AudioAnalyzer() {
           <span>MID FREQUENCY</span>
           <span>HIGH FREQUENCY</span>
         </div>
-
       </div>
 
       <div className="audio-disclaimer">
         <span>ⓘ</span>
 
-        Frequency analysis displays acoustic energy distribution.
-        It does not independently identify speakers, words,
-        emotions or threats.
+        Acoustic intensity spikes are based on signal amplitude.
+        They do not independently identify sounds, speakers,
+        words, emotions or threats.
       </div>
-
     </section>
   );
 }

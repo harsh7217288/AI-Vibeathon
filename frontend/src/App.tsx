@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+
 import {
   Activity,
   AudioWaveform,
@@ -28,6 +29,9 @@ import {
 import { EditorPage } from "./features/editor/EditorPage";
 import AudioAnalyzer from "./components/AudioAnalyzer";
 import AudioRadar from "./components/AudioRadar";
+import VideoSources from "./features/video/VideoSources";
+import VideoIntelligence from "./features/video/VideoIntelligence";
+import LiveMonitoring from "./features/monitoring/LiveMonitoring";
 
 const navigation = [
   {
@@ -36,6 +40,7 @@ const navigation = [
       { label: "Overview", icon: LayoutDashboard },
       { label: "Workflow Studio", icon: Workflow },
       { label: "Video Sources", icon: Video },
+      { label: "Video Intelligence", icon: Activity },
       { label: "Audio Intelligence", icon: AudioWaveform },
       { label: "Event Radar", icon: Radar },
       { label: "Live Monitoring", icon: Activity },
@@ -89,6 +94,7 @@ export default function App() {
               <h1 className="text-[17px] font-bold tracking-tight">
                 NEXUS <span className="text-blue-400">Vision</span>
               </h1>
+
               <p className="text-[10px] tracking-[2px] text-slate-500">
                 VIDEO INTELLIGENCE
               </p>
@@ -111,7 +117,10 @@ export default function App() {
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold">Police Operations</p>
+              <p className="text-xs font-semibold">
+                Police Operations
+              </p>
+
               <p className="mt-1 text-[10px] text-slate-500">
                 Primary workspace
               </p>
@@ -177,6 +186,7 @@ export default function App() {
         <div className="mx-4 mb-4 rounded-xl border border-emerald-500/15 bg-emerald-500/[0.05] p-3">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
+
             <span className="text-xs font-medium text-emerald-400">
               System operational
             </span>
@@ -195,7 +205,10 @@ export default function App() {
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold">Administrator</p>
+              <p className="text-xs font-semibold">
+                Administrator
+              </p>
+
               <p className="mt-1 text-[10px] text-slate-500">
                 System administrator
               </p>
@@ -223,6 +236,7 @@ export default function App() {
               <p className="text-[11px] text-slate-500">
                 NEXUS Vision / Workspace
               </p>
+
               <h2 className="mt-1 text-sm font-semibold">
                 {activePage}
               </h2>
@@ -232,6 +246,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <div className="hidden items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 md:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+
               <span className="text-[10px] text-slate-400">
                 Backend status not connected
               </span>
@@ -260,6 +275,7 @@ export default function App() {
                   <h3 className="truncate text-sm font-semibold">
                     Unattended Object Detection
                   </h3>
+
                   <span className="hidden rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-slate-500 sm:block">
                     v1.0
                   </span>
@@ -303,20 +319,60 @@ export default function App() {
               : "overflow-y-auto"
           }`}
         >
-          {activePage === "Workflow Studio" ? (
-            <EditorPage />
-          ) : activePage === "Audio Intelligence" ? (
+          {/* AUDIO ANALYZER */}
+          <div
+            className={
+              activePage === "Audio Intelligence"
+                ? "block"
+                : "hidden"
+            }
+          >
             <AudioAnalyzer />
-          ) : activePage === "Event Radar" ? (
+          </div>
+
+          {/* WORKFLOW STUDIO */}
+          {activePage === "Workflow Studio" && (
+            <EditorPage />
+          )}
+
+          {/* EVENT RADAR */}
+          {activePage === "Event Radar" && (
             <AudioRadar />
-          ) : (
+          )}
+
+          {/* VIDEO SOURCES */}
+          {activePage === "Video Sources" && (
+            <VideoSources />
+          )}
+
+          {/* VIDEO INTELLIGENCE */}
+          {activePage === "Video Intelligence" && (
+            <VideoIntelligence />
+          )}
+
+          {/* LIVE MONITORING */}
+          {activePage === "Live Monitoring" && (
+            <LiveMonitoring />
+          )}
+
+          {/* OTHER PAGES */}
+          {![
+            "Workflow Studio",
+            "Audio Intelligence",
+            "Event Radar",
+            "Video Sources",
+            "Video Intelligence",
+            "Live Monitoring",
+          ].includes(activePage) && (
             <div className="flex h-full items-center justify-center p-6">
               <div className="max-w-sm text-center">
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-400">
                   <Workflow size={25} />
                 </div>
 
-                <h3 className="text-lg font-semibold">{activePage}</h3>
+                <h3 className="text-lg font-semibold">
+                  {activePage}
+                </h3>
 
                 <p className="mt-2 text-sm text-slate-500">
                   This module will be implemented in the next development step.
