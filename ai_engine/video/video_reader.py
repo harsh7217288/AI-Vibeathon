@@ -3,6 +3,25 @@ from pathlib import Path
 from typing import Iterator, Optional
 
 
+def resize_to_fit(frame, max_width, max_height):
+    """Scale a frame to fit inside the box, keeping its aspect ratio."""
+    original_height, original_width = frame.shape[:2]
+
+    scale = min(
+        max_width / original_width,
+        max_height / original_height
+    )
+
+    new_width = int(original_width * scale)
+    new_height = int(original_height * scale)
+
+    return cv2.resize(
+        frame,
+        (new_width, new_height),
+        interpolation=cv2.INTER_AREA
+    )
+
+
 class VideoReader:
     """
     Reads prerecorded video files and extracts frames.
@@ -104,25 +123,11 @@ class VideoReader:
             if current_index % self.frame_stride != 0:
                 continue
 
-            # --- Aspect-ratio-preserving resize ---
-            # target_width / target_height now act as *maximum* bounds.
-            # The frame is scaled uniformly so it fits inside that box.
-            original_height, original_width = frame.shape[:2]
-
-            scale = min(
-                self.target_width / original_width,
-                self.target_height / original_height
-            )
-
-            new_width = int(original_width * scale)
-            new_height = int(original_height * scale)
-
-            resized_frame = cv2.resize(
+            resized_frame = resize_to_fit(
                 frame,
-                (new_width, new_height),
-                interpolation=cv2.INTER_AREA
+                self.target_width,
+                self.target_height,
             )
-            # --------------------------------------
 
             timestamp = current_index / fps
 
