@@ -1,0 +1,89 @@
+
+{
+    "model_path": "yolo11n.pt",
+    "frame_stride": 5,
+    "confidence_threshold": 0.1,
+
+    "enabled_features": {
+        "intrusion": true,
+        "line_crossing": true,
+        "unattended_object": true,
+        "loitering": true,
+        "wrong_way": true,
+        "crowd": true,
+        "weapon_detection": true,
+        "hand_movement": true
+    },
+
+    "normalized_zone": [
+        [0.39, 0.35],
+        [0.61, 0.35],
+        [0.89, 0.98],
+        [0.15, 0.98]
+    ],
+    "normalized_line": [
+        [0.28, 0.70],
+        [0.78, 0.70]
+    ],
+
+    "loitering": {
+        "zone": [
+            [0.20, 0.30],
+            [0.80, 0.30],
+            [0.95, 0.98],
+            [0.05, 0.98]
+        ],
+        "duration_seconds": 10.0,
+        "exit_grace_seconds": 1.0,
+        "track_timeout_seconds": 5.0
+    },
+
+    "wrong_way": {
+        "allowed_direction": [0.0, 1.0],
+        "zone": [
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [1.0, 1.0],
+            [0.0, 1.0]
+        ],
+        "history_seconds": 2.0,
+        "min_observations": 4,
+        "min_displacement": 0.03,
+        "angle_threshold_degrees": 120.0,
+        "confirm_observations": 3,
+        "track_timeout_seconds": 5.0
+    },
+
+    "crowd": {
+        "zone": [
+            [0.10, 0.20],
+            [0.90, 0.20],
+            [0.98, 0.98],
+            [0.02, 0.98]
+        ],
+        "occupancy_threshold": 10,
+        "rapid_increase_count": 5,
+        "rapid_window_seconds": 10.0,
+        "confirm_seconds": 1.0,
+        "occlusion_grace_seconds": 1.0,
+        "clear_seconds": 3.0
+    },
+
+    "weapon": {
+        "model_path": "models/weapon_yolo11n.pt",
+        "classes": ["knife", "pistol", "rifle"],
+        "confidence_threshold": 0.5,
+        "inference_interval_seconds": 0.5,
+        "confirmation_frames": 3,
+        "confirmation_window_seconds": 3.0
+    },
+
+    "hand_movement": {
+        "pose_model_path": "models/yolo11n-pose.pt",
+        "pose_confidence_threshold": 0.25,
+        "movement_history_duration": 2.0,
+        "rapid_movement_threshold": 1.5,
+        "minimum_confirmation_frames": 3,
+        "fighting_pattern_threshold": 2
+    }
+}
