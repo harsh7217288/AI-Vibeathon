@@ -1,3 +1,5 @@
+from tkinter import NONE
+
 import cv2
 import numpy as np
 import warnings
@@ -39,6 +41,9 @@ class VideoAnalysisPipeline:
     skipped with a warning and the other modules keep running.
     """
 
+    
+    alert_manager=NONE
+    
     FEATURES = (
         "intrusion",
         "line_crossing",
@@ -660,6 +665,13 @@ class VideoAnalysisPipeline:
                         frame_index=frame_index,
                         timestamp_seconds=timestamp,
                     )
+                    
+                    # 2b. Independent local alarm (reads recorded events only).
+                    if self.alert_manager is not None:
+                        self.alert_manager.handle_events(frame_events)
+                    
+                    
+                    
 
                     # 3. Draw the analysis results.
                     self.draw_configuration(frame)

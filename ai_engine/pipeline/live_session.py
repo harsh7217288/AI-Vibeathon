@@ -102,6 +102,13 @@ def run_webcam(pipeline, camera_index=0, output_dir="outputs"):
                     timestamp_seconds=timestamp,
                 )
 
+                # Independent local alarm (reads recorded events only).
+
+
+                if pipeline.alert_manager is not None:
+                    pipeline.alert_manager.handle_events(events)
+
+
                 pipeline.draw_configuration(frame)
                 pipeline.draw_tracks(frame, tracks)
                 pipeline.draw_alerts(frame, events)

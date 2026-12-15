@@ -9,7 +9,14 @@ Usage:
 
 import argparse
 import json
+import os
 
+from ai_engine.alerts.alert_manager import AlertManager
+from ai_engine.analysis.gemini_client import API_KEY_ENV
+from ai_engine.analysis.session_analyzer import (
+    parse_gemini_config,
+    run_post_session_analysis,
+)
 from ai_engine.pipeline.live_session import run_webcam
 from ai_engine.pipeline.video_analysis_pipeline import VideoAnalysisPipeline
 
@@ -56,17 +63,38 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
 
-    # Configuration keys are the VideoAnalysisPipeline arguments.
-    pipeline = VideoAnalysisPipeline(**load_config(args.config))
+    config = load_config(args.config)
+
+    # "alerts" belongs to AlertManager, not to the pipeline constructor.
+    alert_config = config.pop("alerts", None)
+
+    # "gemini" (post-session analysis) is validated now so a typo fails
+    # before a long session, and is not a pipeline constructor argument.
+    gemini_config = parse_gemini_config(config.pop("gemini", None))
+
+    if gemini_config["enabled"] and not os.environ.get(API_KEY_ENV):
+        print(
+            f"WARNING: gemini.enabled but {API_KEY_ENV} is not set; "
+            "post-session analysis will be skipped."
+        )
+
+    # Remaining configuration keys are the VideoAnalysisPipeline arguments.
+    pipeline = VideoAnalysisPipeline(**config)
+    pipeline.alert_manager = AlertManager.from_config(alert_config)
 
     if args.source == "webcam":
-        run_webcam(
+        stats = run_webcam(
             pipeline,
             camera_index=args.camera_index,
             output_dir=args.output_dir,
         )
+        session_dir = stats["session_dir"]
     else:
         pipeline.run(video_path=args.video, output_dir=args.output_dir)
+        session_dir = args.output_dir
+
+    # Session is finished: optional Gemini analysis (never raises).
+    run_post_session_analysis(session_dir, gemini_config)
 
 
 if __name__ == "__main__":
