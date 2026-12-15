@@ -1,4 +1,3 @@
-
 {
     "model_path": "yolo11n.pt",
     "frame_stride": 5,
@@ -85,5 +84,30 @@
         "rapid_movement_threshold": 1.5,
         "minimum_confirmation_frames": 3,
         "fighting_pattern_threshold": 2
+    },
+
+    "alerts": {
+        "enabled": true,
+        "sound_enabled": true,
+        "duration_ms": 2500,
+        "cooldown_seconds": 5,
+        "events": {
+            "weapon_detected": true,
+            "potential_fighting_motion": true,
+            "rapid_hand_movement": false
+        }
+    },
+
+    "gemini": {
+        "enabled": false,
+        "model": "gemini-3.8-flash",
+        "event_types": [
+            "weapon_detected",
+            "potential_fighting_motion",
+            "rapid_hand_movement"
+        ],
+        "max_events": 10,
+        "timeout_seconds": 120,
+        "max_retries": 3
     }
 }
